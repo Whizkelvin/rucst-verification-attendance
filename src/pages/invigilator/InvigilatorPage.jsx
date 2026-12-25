@@ -122,73 +122,119 @@ function SessionSummary({ exam }) {
 
 function VerifiedCard({ verified }) {
   if (!verified) return null
-  const initials = `${verified.other_names?.[0] ?? ''}${verified.surname?.[0] ?? ''}`.toUpperCase() || 'ID'
+
+  const initials =
+    `${verified.surname?.[0] ?? ''}${verified.other_names?.[0] ?? ''}`.toUpperCase() || 'ID'
+
+  const fullName = [verified.surname, verified.other_names].filter(Boolean).join(' ')
+  const society = verified.society ?? verified.society_name ?? '—'
+  const nationality = verified.nationality ?? '—'
 
   return (
     <div className="mt-4 flex justify-center sm:justify-start">
-      <div className="w-full max-w-[420px] overflow-hidden rounded-2xl border border-[#0A2B1A]/15 bg-white shadow-[0_8px_24px_-12px_rgba(10,43,26,0.35)]">
-        {/* Header — logo + school name */}
-        <div className="flex items-center gap-3 bg-[#0B2545] px-4 py-3">
-          <div className="grid h-9 w-9 flex-none place-items-center overflow-hidden rounded-full bg-[#F8F9FB]">
-            <img
-              src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTzv5wo25cy_6Z2Yr_Y8Lo0doJY3_eG1VCzRpC6VjP0HQ&s"
-              alt="Regent University College of Science and Technology logo"
-              className="h-full w-full object-contain p-0.5"
-              onError={(event) => { event.currentTarget.style.display = 'none' }}
-            />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[10px] font-extrabold uppercase leading-tight tracking-[0.14em] text-[#F8F9FB]">
-              Regent University College
-            </p>
-            <p className="truncate text-[8px] font-semibold uppercase tracking-[0.16em] text-[#C9A227]">
-              of Science and Technology
-            </p>
-          </div>
-          <span className="inline-flex flex-none items-center gap-1 rounded-full bg-[#C9A227] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-[#0B2545]">
-            <FiCheck className="h-2.5 w-2.5" /> Verified
-          </span>
-        </div>
+      <div className="relative w-full max-w-[440px] overflow-hidden rounded-2xl border border-[#0F6B2F]/20 bg-white shadow-[0_10px_28px_-12px_rgba(15,107,47,0.35)]">
+        <span className="absolute right-3 top-3 z-10 inline-flex items-center gap-1 rounded-full bg-[#C62828] px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-[0.14em] text-white shadow-sm">
+          <FiCheck className="h-2.5 w-2.5" /> Verified
+        </span>
 
-        {/* Gold accent strip */}
-        <div className="h-1 w-full bg-[#C9A227]" />
+        <div className="flex min-h-[210px]">
+          {/* Left green vertical bar */}
+          <div className="flex w-[34px] flex-none flex-col items-center bg-[#0F6B2F]">
+            <div className="h-7 w-full bg-[#C62828]" />
 
-        {/* Body */}
-        <div className="flex gap-4 px-4 py-4">
-          <div className="grid h-[84px] w-[68px] flex-none place-items-center overflow-hidden rounded-lg border border-[#0B2545]/15 bg-[#F8F9FB] text-[18px] font-bold text-[#0B2545]/45">
-            {verified.photo_url ? (
-              <img
-                src={verified.photo_url}
-                alt={`${verified.other_names} ${verified.surname}`}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              initials
-            )}
+            <div className="my-2 grid h-6 w-6 place-items-center rounded-full border border-white/50 bg-white/10 text-white">
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M7 7l10 10M17 7L7 17" strokeLinecap="round" />
+                <circle cx="7" cy="7" r="2.2" />
+                <circle cx="17" cy="7" r="2.2" />
+                <circle cx="7" cy="17" r="2.2" />
+                <circle cx="17" cy="17" r="2.2" />
+              </svg>
+            </div>
+
+            <span
+              className="flex-1 select-none py-2 text-[9px] font-extrabold uppercase tracking-[0.2em] text-white/95"
+              style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+            >
+              Student Identity Card
+            </span>
           </div>
 
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-bold leading-tight text-[#0B2545]">
-              {verified.other_names} {verified.surname}
-            </p>
-            <p className="mt-0.5 truncate text-[11px] text-[#0B2545]/60">{verified.programme}</p>
-
-            <dl className="mt-3 space-y-1 text-[11px]">
-              <div className="flex items-baseline gap-2">
-                <dt className="w-[64px] flex-none text-[9px] font-bold uppercase tracking-[0.16em] text-[#0B2545]/45">
-                  Student ID
-                </dt>
-                <dd className="truncate font-mono text-[12px] text-[#0B2545]">{verified.student_id}</dd>
+          {/* Main white card area */}
+          <div className="flex min-w-0 flex-1 flex-col">
+            {/* Header: logo + university name */}
+            <div className="flex items-center gap-3 border-b border-[#0F6B2F]/15 px-4 py-3 pr-20">
+              <div className="grid h-12 w-12 flex-none place-items-center overflow-hidden rounded-full border border-[#0F6B2F]/20 bg-white">
+                <img
+                  src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTzv5wo25cy_6Z2Yr_Y8Lo0doJY3_eG1VCzRpC6VjP0HQ&s"
+                  alt="Regent University College of Science and Technology crest"
+                  className="h-full w-full object-contain p-0.5"
+                  onError={(event) => {
+                    event.currentTarget.style.display = 'none'
+                  }}
+                />
               </div>
-            </dl>
-          </div>
-        </div>
 
-        {/* Footer */}
-        <div className="border-t border-dashed border-[#0B2545]/15 bg-[#F8F9FB] px-4 py-2">
-          <p className="text-[9px] leading-relaxed text-[#0B2545]/50">
-            Identity confirmed against the approved student record. Compare the person with this card before recording attendance.
-          </p>
+              <div className="min-w-0 flex-1 leading-none">
+                <p className="text-[17px] font-black uppercase tracking-[0.02em] text-[#0F6B2F]">
+                  Regent University
+                </p>
+                <p className="mt-0.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#1B7A3D]">
+                  Science and Technology
+                </p>
+              </div>
+            </div>
+
+            {/* Body: fields + photo */}
+            <div className="flex flex-1 gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1 space-y-2 text-[11px]">
+                <div>
+                  <p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#C62828]">ID:</p>
+                  <p className="font-mono text-[13px] font-bold tracking-wide text-[#14213D]">
+                    {verified.student_id}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#C62828]">Name:</p>
+                  <p className="text-[13px] font-bold uppercase text-[#14213D]">{fullName}</p>
+                </div>
+
+                <div>
+                  <p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#C62828]">Society:</p>
+                  <p className="text-[12px] font-semibold text-[#14213D]">{society}</p>
+                </div>
+
+                <div>
+                  <p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#C62828]">Programme:</p>
+                  <p className="text-[12px] font-semibold leading-snug text-[#14213D]">
+                    {verified.programme || '—'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex w-[104px] flex-none flex-col items-center">
+                <div className="grid h-[92px] w-[88px] place-items-center overflow-hidden rounded-xl border-2 border-[#F3C6C6] bg-[#FCEAEA]">
+                  {verified.photo_url ? (
+                    <img
+                      src={verified.photo_url}
+                      alt={`${verified.other_names} ${verified.surname}`}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-[20px] font-black text-[#C62828]/50">{initials}</span>
+                  )}
+                </div>
+
+                <div className="mt-2 w-full text-center">
+                  <p className="text-[8px] font-extrabold uppercase tracking-[0.14em] text-[#C62828]">
+                    Nationality:
+                  </p>
+                  <p className="text-[11px] font-bold uppercase text-[#14213D]">{nationality}</p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -198,14 +244,14 @@ function VerifiedCard({ verified }) {
 function AttendancePanel({ examId, setExamId, exams }) {
   const { profile } = useAuth()
 
-  // ── Verify student identity (standalone) ──────────────────────────────
+  // 1. Standalone verify
   const [verifyId, setVerifyId] = useState('')
   const [verifiedStudent, setVerifiedStudent] = useState(null)
   const [verifyBusy, setVerifyBusy] = useState(false)
   const [verifyError, setVerifyError] = useState('')
   const [verifyMessage, setVerifyMessage] = useState('')
 
-  // ── Exam check-in (search + record) ───────────────────────────────────
+  // 2. Exam check-in (search + record)
   const [checkinId, setCheckinId] = useState('')
   const [checkinStudent, setCheckinStudent] = useState(null)
   const [checkinBusy, setCheckinBusy] = useState(false)
@@ -214,11 +260,11 @@ function AttendancePanel({ examId, setExamId, exams }) {
   const [attendanceStatus, setAttendanceStatus] = useState('present')
   const [bookletSerial, setBookletSerial] = useState('')
 
-  // ── Recent attendance ─────────────────────────────────────────────────
+  // 3. Recent attendance
   const [recent, setRecent] = useState([])
   const [recentError, setRecentError] = useState('')
 
-  // ── Approved students list ────────────────────────────────────────────
+  // 4. Approved students list
   const [approved, setApproved] = useState([])
   const [programme, setProgramme] = useState('')
   const [approvedError, setApprovedError] = useState('')
@@ -246,7 +292,6 @@ function AttendancePanel({ examId, setExamId, exams }) {
   }, [examId])
   useEffect(() => { refreshRecent() }, [refreshRecent])
 
-  // ── Standalone verify ────────────────────────────────────────────────
   const verifyStudent = async (event) => {
     event?.preventDefault?.()
     if (!verifyId.trim()) return
@@ -258,7 +303,6 @@ function AttendancePanel({ examId, setExamId, exams }) {
     setVerifyBusy(false)
   }
 
-  // ── Check-in search (does not touch the standalone verify state) ─────
   const searchStudent = async (event) => {
     event?.preventDefault?.()
     if (!checkinId.trim()) return
@@ -307,7 +351,7 @@ function AttendancePanel({ examId, setExamId, exams }) {
       {recentError && <Notice tone="error">{recentError}</Notice>}
       {approvedError && <Notice tone="error">{approvedError}</Notice>}
 
-      {/* ── 1. Standalone verify ─────────────────────────────────────── */}
+      {/* 1. Standalone verify */}
       <SectionCard
         title="Verify student identity"
         note="Global identity check — not tied to any exam session. Enter the official student ID to confirm the approved record."
@@ -344,7 +388,7 @@ function AttendancePanel({ examId, setExamId, exams }) {
         <VerifiedCard verified={verifiedStudent} />
       </SectionCard>
 
-      {/* ── 2. Approved students list ────────────────────────────────── */}
+      {/* 2. Approved students list */}
       <SectionCard
         title="Approved students"
         note="Approved IDs from the Exam Officer, filtered by programme."
@@ -431,7 +475,7 @@ function AttendancePanel({ examId, setExamId, exams }) {
         )}
       </SectionCard>
 
-      {/* ── 3. Exam check-in (search + record) ──────────────────────── */}
+      {/* 3. Exam check-in (search + record) */}
       <SectionCard
         title="Exam check-in"
         note="Search the student ID, select the exam session (course), and record attendance with the answer-booklet serial."
@@ -552,7 +596,7 @@ function AttendancePanel({ examId, setExamId, exams }) {
         )}
       </SectionCard>
 
-      {/* ── 4. Recent attendance ────────────────────────────────────── */}
+      {/* 4. Recent attendance */}
       <SectionCard
         title="Recent attendance"
         note="Records marked by you, limited to the selected exam when one is selected."
