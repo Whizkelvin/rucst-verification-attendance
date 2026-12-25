@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { FiCheck, FiCircle, FiDownload, FiFileText, FiPlus, FiRefreshCw, FiSearch, FiUpload, FiUsers } from 'react-icons/fi'
+import { FiCheck, FiCircle, FiDownload, FiEdit2, FiFileText, FiPlus, FiRefreshCw, FiSearch, FiTrash2, FiUpload, FiUsers, FiX } from 'react-icons/fi'
 import { useAuth } from '../../auth/useAuth'
 import { displayName, errorMessage, ROLE_LABELS } from '../../lib/roles'
 import { cleanCell, downloadCsv, matchKey, parseCsvFile } from '../../services/imports'
@@ -12,8 +12,6 @@ const supabase = () => requireSupabase()
 
 const ID_CSV_COLUMNS = ['student_id', 'surname', 'other_names', 'programme']
 
-// ── Check-in window rules (same values as InvigilatorPage) ───────────────
-// Informational only here — the Exam Officer is never blocked by the window.
 const PRE_WINDOW_MINUTES = 30
 const GRACE_MINUTES = 15
 
@@ -42,7 +40,6 @@ function examWindow(exam, now) {
   }
 }
 
-// ── Local visual primitives ──────────────────────────────────────────────
 function SectionCard({ id, title, note, children }) {
   return (
     <section id={id} className="min-w-0 scroll-mt-[76px] border border-[#0A2B1A]/12 bg-white">
@@ -93,7 +90,6 @@ function DataTable({ head, children }) {
   )
 }
 
-// ── Session gate badge (informational) ───────────────────────────────────
 function SessionGateBadge({ exam, now }) {
   const window = examWindow(exam, now)
   if (!window) return null
@@ -210,7 +206,7 @@ function IdApprovals({ students, candidates, refresh }) {
 
   return (
     <SectionCard
-      id="students"
+      id="approvals"
       title="Official student IDs"
       note="Approve IDs separately and link each one to an exact eligible roster record."
     >
@@ -456,6 +452,140 @@ function ExamSessions({ exams, refresh }) {
   )
 }
 
+function StaffTable({ staff, refresh }) {
+  const [editing, setEditing] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const openEdit = (member) => {
+    setError('')
+    setEditing({
+      id: member.id,
+      surname: member.surname,
+      other_names: member.other_names,
+      email: member.email,
+      role: member.role,
+      is_active: member.is_active,
+    })
+  }
+
+  const callManage = async (payload) => {
+    setBusy(true); setError('')
+    const { data, error: fnError } = await supabase().functions.invoke('staff-manage', { body: payload })
+    if (fnError) {
+      let detail = fnError.message
+      if (fnError.context && typeof fnError.context.clone === 'function') {
+        try {
+          const body = await fnError.context.clone().json()
+          if (typeof body.error === 'string') detail = body.error
+        } catch { /* keep original */ }
+      }
+      setError(detail)
+      setBusy(false)
+      return false
+    }
+    if (data?.error) { setError(data.error); setBusy(false); return false }
+    setBusy(false)
+    await refresh()
+    return true
+  }
+
+  const saveEdit = async (event) => {
+    event.preventDefault()
+    const ok = await callManage({ action: 'update', ...editing })
+    if (ok) setEditing(null)
+  }
+
+  const remove = async (member) => {
+    if (!window.confirm(`Delete ${fullName(member)}? This cannot be undone.`)) return
+    await callManage({ action: 'delete', id: member.id })
+  }
+
+  return (
+    <>
+      {error && (
+        <div className="mb-3">
+          <Notice tone="error" onDismiss={() => setError('')}>{error}</Notice>
+        </div>
+      )}
+
+      {editing && (
+        <form className="mb-4 border border-[#0A2B1A]/10 bg-[#F8F9FB] px-4 py-4" onSubmit={saveEdit}>
+          <div className="mb-3 flex items-center justify-between">
+            <strong className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0A2B1A]">Edit staff account</strong>
+            <button type="button" className="text-[#0A2B1A]/50 hover:text-[#650C12]" onClick={() => setEditing(null)} aria-label="Cancel edit">
+              <FiX className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-3 max-[760px]:grid-cols-1">
+            <Field label="Surname">
+              <input className={inputClass} required value={editing.surname} onChange={(e) => setEditing({ ...editing, surname: e.target.value })} />
+            </Field>
+            <Field label="Other names">
+              <input className={inputClass} required value={editing.other_names} onChange={(e) => setEditing({ ...editing, other_names: e.target.value })} />
+            </Field>
+            <Field label="Email">
+              <input className={inputClass} required type="email" value={editing.email} onChange={(e) => setEditing({ ...editing, email: e.target.value })} />
+            </Field>
+            <Field label="Role">
+              <select className={selectClass} value={editing.role} onChange={(e) => setEditing({ ...editing, role: e.target.value })}>
+                <option value="accounts_office">Accounts Officer</option>
+                <option value="invigilator">Invigilator</option>
+              </select>
+            </Field>
+            <Field label="Account status">
+              <select className={selectClass} value={editing.is_active ? 'active' : 'suspended'} onChange={(e) => setEditing({ ...editing, is_active: e.target.value === 'active' })}>
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+              </select>
+            </Field>
+          </div>
+          <div className="mt-3 flex gap-2">
+            <button className={buttonPrimary} disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
+            <button type="button" className={buttonGhost} onClick={() => setEditing(null)} disabled={busy}>Cancel</button>
+          </div>
+        </form>
+      )}
+
+      {staff.length ? (
+        <DataTable head={['Staff member', 'Email', 'Role', 'Account', 'Password setup', 'Actions']}>
+          {staff.map((member) => (
+            <tr key={member.id} className="border-b border-[#0A2B1A]/6 last:border-b-0">
+              <td className="py-3 pr-4 text-[12px] font-semibold text-[#0A2B1A]">{fullName(member)}</td>
+              <td className="py-3 pr-4 text-[12px] text-[#0A2B1A]/75">{member.email}</td>
+              <td className="py-3 pr-4 text-[12px] text-[#0A2B1A]/75">{ROLE_LABELS[member.role]}</td>
+              <td className="py-3 pr-4">
+                <StatusBadge tone={member.is_active ? 'success' : 'danger'}>
+                  {member.is_active ? 'Active' : 'Suspended'}
+                </StatusBadge>
+              </td>
+              <td className="py-3 pr-4">
+                <StatusBadge tone={member.must_change_password ? 'warning' : 'success'}>
+                  {member.must_change_password ? 'Change required' : 'Changed'}
+                </StatusBadge>
+              </td>
+              <td className="py-3 pr-4">
+                <div className="flex items-center gap-2">
+                  <button type="button" className="text-[#0A2B1A]/60 hover:text-[#154432]" onClick={() => openEdit(member)} aria-label={`Edit ${fullName(member)}`}>
+                    <FiEdit2 className="h-3.5 w-3.5" />
+                  </button>
+                  <button type="button" className="text-[#0A2B1A]/60 hover:text-[#650C12]" onClick={() => remove(member)} aria-label={`Delete ${fullName(member)}`}>
+                    <FiTrash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </DataTable>
+      ) : (
+        <EmptyState icon={FiUsers} title="No staff accounts yet">
+          Accounts Officers and Invigilators will appear here after creation.
+        </EmptyState>
+      )}
+    </>
+  )
+}
+
 function ExportActions({ exams, candidates, attendance }) {
   const exportBtn = buttonGhost + ' min-h-9 px-3 text-[10px]'
   return (
@@ -520,6 +650,7 @@ export default function ExamOfficerPage() {
   const [staff, setStaff] = useState([])
   const [programme, setProgramme] = useState('')
   const [search, setSearch] = useState('')
+  const [showRoster, setShowRoster] = useState(true)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -554,6 +685,8 @@ export default function ExamOfficerPage() {
     [students, programme, search],
   )
 
+  const workspaceReady = !(loading && !students.length)
+
   return (
     <div className="flex flex-col gap-6 bg-[#F8F9FB]">
       <PageHeading
@@ -578,21 +711,24 @@ export default function ExamOfficerPage() {
 
       <nav aria-label="Exam Officer workspace sections" className="flex w-fit flex-wrap gap-0 border border-[#0A2B1A]/12 bg-white">
         {[
-          ['#students', 'Student IDs'],
-          ['#sessions', 'Exam sessions'],
-          ['#staff', 'Staff accounts'],
-          ['#exports', 'CSV exports'],
-        ].map(([href, label]) => (
-          <a
-            key={href} href={href}
-            className="border-r border-[#0A2B1A]/10 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#0A2B1A]/65 no-underline transition-colors last:border-r-0 hover:bg-[#0A2B1A]/5 hover:text-[#0A2B1A]"
+          ['students', 'Student IDs'],
+          ['sessions', 'Exam sessions'],
+          ['staff', 'Staff accounts'],
+          ['exports', 'CSV exports'],
+        ].map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            disabled={!workspaceReady}
+            onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="border-r border-[#0A2B1A]/10 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#0A2B1A]/65 transition-colors last:border-r-0 hover:bg-[#0A2B1A]/5 hover:text-[#0A2B1A] disabled:cursor-not-allowed disabled:opacity-40"
           >
             {label}
-          </a>
+          </button>
         ))}
       </nav>
 
-      {loading && !students.length ? (
+      {!workspaceReady ? (
         <div className="flex items-center justify-center gap-3 border border-[#0A2B1A]/12 bg-white px-6 py-10 text-[11px] uppercase tracking-[0.16em] text-[#0A2B1A]/55">
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#0A2B1A]/15 border-t-[#154432]" />
           Loading exam workspace…
@@ -600,6 +736,7 @@ export default function ExamOfficerPage() {
       ) : (
         <>
           <SectionCard
+            id="students"
             title="Eligible student roster"
             note="Review students supplied by the Accounts Office before approving an official ID."
           >
@@ -624,32 +761,42 @@ export default function ExamOfficerPage() {
               <span className="ml-auto whitespace-nowrap text-[10px] uppercase tracking-[0.16em] text-[#0A2B1A]/50">
                 {filteredStudents.length} students
               </span>
+              <button
+                type="button"
+                className={buttonGhost + ' min-h-[38px] px-3 text-[10px]'}
+                onClick={() => setShowRoster((value) => !value)}
+                aria-expanded={showRoster}
+              >
+                {showRoster ? 'Hide list' : 'Show list'}
+              </button>
             </div>
 
-            {filteredStudents.length ? (
-              <DataTable head={['Student', 'Programme', 'Official ID', 'Approval']}>
-                {filteredStudents.map((student) => {
-                  const approval = candidates.find((candidate) => candidate.eligible_student_id === student.id)
-                  return (
-                    <tr key={student.id} className="border-b border-[#0A2B1A]/6 last:border-b-0">
-                      <td className="py-3 pr-4 text-[12px] font-semibold text-[#0A2B1A]">{fullName(student)}</td>
-                      <td className="py-3 pr-4">
-                        <span className="inline-flex bg-[#0A2B1A]/5 px-2 py-1 text-[10px] font-semibold text-[#0A2B1A]/75">{student.programme}</span>
-                      </td>
-                      <td className="py-3 pr-4 font-mono text-[12px] text-[#154432]">
-                        {approval?.student_id || <span className="font-sans text-[11px] text-[#0A2B1A]/45">Not approved</span>}
-                      </td>
-                      <td className="py-3 pr-4">
-                        {approval ? <StatusBadge tone="success">Approved</StatusBadge> : <StatusBadge>Pending</StatusBadge>}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </DataTable>
-            ) : (
-              <EmptyState icon={FiUsers} title="No eligible students">
-                The Accounts Office roster is empty or no records match.
-              </EmptyState>
+            {showRoster && (
+              filteredStudents.length ? (
+                <DataTable head={['Student', 'Programme', 'Official ID', 'Approval']}>
+                  {filteredStudents.map((student) => {
+                    const approval = candidates.find((candidate) => candidate.eligible_student_id === student.id)
+                    return (
+                      <tr key={student.id} className="border-b border-[#0A2B1A]/6 last:border-b-0">
+                        <td className="py-3 pr-4 text-[12px] font-semibold text-[#0A2B1A]">{fullName(student)}</td>
+                        <td className="py-3 pr-4">
+                          <span className="inline-flex bg-[#0A2B1A]/5 px-2 py-1 text-[10px] font-semibold text-[#0A2B1A]/75">{student.programme}</span>
+                        </td>
+                        <td className="py-3 pr-4 font-mono text-[12px] text-[#154432]">
+                          {approval?.student_id || <span className="font-sans text-[11px] text-[#0A2B1A]/45">Not approved</span>}
+                        </td>
+                        <td className="py-3 pr-4">
+                          {approval ? <StatusBadge tone="success">Approved</StatusBadge> : <StatusBadge>Pending</StatusBadge>}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </DataTable>
+              ) : (
+                <EmptyState icon={FiUsers} title="No eligible students">
+                  The Accounts Office roster is empty or no records match.
+                </EmptyState>
+              )
             )}
           </SectionCard>
 
@@ -659,35 +806,11 @@ export default function ExamOfficerPage() {
           <SectionCard
             id="staff"
             title="Accounts & invigilation staff"
-            note="Create Accounts Officer and Invigilator accounts. Exam Officers cannot create or promote other Exam Officers."
+            note="Create, edit, or remove Accounts Officer and Invigilator accounts. Exam Officers cannot create or promote other Exam Officers."
           >
             <StaffCreationForm roles={['accounts_office', 'invigilator']} onCreated={loadAll} />
             <div className="mt-5">
-              {staff.length ? (
-                <DataTable head={['Staff member', 'Email', 'Role', 'Account', 'Password setup']}>
-                  {staff.map((member) => (
-                    <tr key={member.id} className="border-b border-[#0A2B1A]/6 last:border-b-0">
-                      <td className="py-3 pr-4 text-[12px] font-semibold text-[#0A2B1A]">{fullName(member)}</td>
-                      <td className="py-3 pr-4 text-[12px] text-[#0A2B1A]/75">{member.email}</td>
-                      <td className="py-3 pr-4 text-[12px] text-[#0A2B1A]/75">{ROLE_LABELS[member.role]}</td>
-                      <td className="py-3 pr-4">
-                        <StatusBadge tone={member.is_active ? 'success' : 'danger'}>
-                          {member.is_active ? 'Active' : 'Suspended'}
-                        </StatusBadge>
-                      </td>
-                      <td className="py-3 pr-4">
-                        <StatusBadge tone={member.must_change_password ? 'warning' : 'success'}>
-                          {member.must_change_password ? 'Change required' : 'Changed'}
-                        </StatusBadge>
-                      </td>
-                    </tr>
-                  ))}
-                </DataTable>
-              ) : (
-                <EmptyState icon={FiUsers} title="No staff accounts yet">
-                  Accounts Officers and Invigilators will appear here after creation.
-                </EmptyState>
-              )}
+              <StaffTable staff={staff} refresh={loadAll} />
             </div>
           </SectionCard>
 

@@ -7,7 +7,7 @@ A staff-only web application for eligible-student rosters, approved student IDs,
 - React/Vite SPA with responsive staff workspaces for System Admins, Exam Officers, Accounts Office staff, and Invigilators.
 - Supabase Auth sign-in, mandatory first-login password changes, database-enforced roles, and row-level security.
 - CSV roster import, validated student-ID preview/import, exam schedule and attendance management, and separate CSV exports.
-- Authenticated Supabase Edge Functions for staff creation, protected staff-account management, and password-change completion.
+- Authenticated Supabase Edge Functions for staff creastion, protected staff-account management, and password-change completion.
 - `supabase/migrations/20261225000000_initial_schema.sql`, the rerunnable schema, RLS policy, audit-trigger, and RPC setup.
 
 The supplied logo image is saved as `public/regent-logo.jpg` and served locally; the app does not load the logo from a remote URL at runtime.
