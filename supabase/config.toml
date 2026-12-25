@@ -1,0 +1,8 @@
+[functions.create-user]
+verify_jwt = true
+
+[functions.staff-manage]
+verify_jwt = true
+
+[functions.password-change-complete]
+verify_jwt = true
