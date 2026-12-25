@@ -128,6 +128,7 @@ function IdApprovals({ students, candidates, refresh }) {
   const [studentId, setStudentId] = useState('')
   const [eligibleStudentId, setEligibleStudentId] = useState('')
   const [pendingRows, setPendingRows] = useState(null)
+  const [showApproved, setShowApproved] = useState(true)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -319,21 +320,35 @@ function IdApprovals({ students, candidates, refresh }) {
         </div>
       )}
 
-      {candidates.length ? (
-        <DataTable head={['Official student ID', 'Student', 'Programme', 'Approved']}>
-          {candidates.map((candidate) => (
-            <tr key={candidate.id} className="border-b border-[#0A2B1A]/6 last:border-b-0">
-              <td className="py-3 pr-4 font-mono text-[12px] text-[#154432]">{candidate.student_id}</td>
-              <td className="py-3 pr-4 text-[12px] text-[#0A2B1A]">{fullName(candidate.student)}</td>
-              <td className="py-3 pr-4">
-                <span className="inline-flex bg-[#0A2B1A]/5 px-2 py-1 text-[10px] font-semibold text-[#0A2B1A]/75">{candidate.student?.programme}</span>
-              </td>
-              <td className="whitespace-nowrap py-3 pr-4 text-[10px] text-[#0A2B1A]/50">{localTimestamp(candidate.approved_at)}</td>
-            </tr>
-          ))}
-        </DataTable>
-      ) : (
-        <EmptyState title="No approved IDs yet">Approve a student ID above or import a validated CSV.</EmptyState>
+      <div className="mb-3 mt-5 flex items-center justify-between">
+        <strong className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0A2B1A]">Approved IDs</strong>
+        <button
+          type="button"
+          className={buttonGhost + ' min-h-[34px] px-3 text-[10px]'}
+          onClick={() => setShowApproved((value) => !value)}
+          aria-expanded={showApproved}
+        >
+          {showApproved ? 'Hide list' : 'Show list'}
+        </button>
+      </div>
+
+      {showApproved && (
+        candidates.length ? (
+          <DataTable head={['Official student ID', 'Student', 'Programme', 'Approved']}>
+            {candidates.map((candidate) => (
+              <tr key={candidate.id} className="border-b border-[#0A2B1A]/6 last:border-b-0">
+                <td className="py-3 pr-4 font-mono text-[12px] text-[#154432]">{candidate.student_id}</td>
+                <td className="py-3 pr-4 text-[12px] text-[#0A2B1A]">{fullName(candidate.student)}</td>
+                <td className="py-3 pr-4">
+                  <span className="inline-flex bg-[#0A2B1A]/5 px-2 py-1 text-[10px] font-semibold text-[#0A2B1A]/75">{candidate.student?.programme}</span>
+                </td>
+                <td className="whitespace-nowrap py-3 pr-4 text-[10px] text-[#0A2B1A]/50">{localTimestamp(candidate.approved_at)}</td>
+              </tr>
+            ))}
+          </DataTable>
+        ) : (
+          <EmptyState title="No approved IDs yet">Approve a student ID above or import a validated CSV.</EmptyState>
+        )
       )}
     </SectionCard>
   )
