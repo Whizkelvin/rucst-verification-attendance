@@ -14,16 +14,9 @@ const supabase = () => requireSupabase()
 const PRE_WINDOW_MINUTES = 30
 const GRACE_MINUTES = 15
 
-function formatCountdown(milliseconds) {
-  const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000))
-  const hours = Math.floor(totalSeconds / 3600)
-  const minutes = Math.floor((totalSeconds % 3600) / 60)
-  const seconds = totalSeconds % 60
-  return [hours, minutes, seconds].map((value) => String(value).padStart(2, '0')).join(':')
-}
-
-function examWindow(exam, now) {
+function examWindow(exam) {
   if (!exam) return null
+  const now = Date.now()
   const starts = new Date(exam.exam_date).getTime()
   const opens = starts - PRE_WINDOW_MINUTES * 60 * 1000
   const ends = starts + (Number(exam.duration_minutes) || 0) * 60 * 1000 + GRACE_MINUTES * 60 * 1000
@@ -34,8 +27,6 @@ function examWindow(exam, now) {
     beforeWindow: now < opens,
     inWindow: now >= opens && now <= ends,
     afterWindow: now > ends,
-    untilOpen: opens - now,
-    untilClose: ends - now,
   }
 }
 
@@ -85,40 +76,30 @@ function WindowBanner({ activeExam, window }) {
 
   if (window.beforeWindow) {
     return (
-      <div className="mb-5 flex items-center justify-between gap-4 border-l-2 border-[#C79B3C] bg-[#C79B3C]/8 px-4 py-3 max-[760px]:flex-col max-[760px]:items-start">
-        <div>
-          <Label>Check-in opens in</Label>
-          <p className="mt-1 text-[12px] text-[#0A2B1A]">
-            Opens at{' '}
-            <strong className="font-semibold">
-              {new Date(window.opens).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </strong>{' '}
-            — 30 minutes before the exam starts at{' '}
-            {new Date(window.starts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.
-          </p>
-        </div>
-        <span className="font-mono text-[22px] tracking-tight text-[#650C12]">
-          {formatCountdown(window.untilOpen)}
-        </span>
+      <div className="mb-5 border-l-2 border-[#C79B3C] bg-[#C79B3C]/8 px-4 py-3">
+        <Label>Check-in not yet open</Label>
+        <p className="mt-1 text-[12px] text-[#0A2B1A]">
+          Check-in opens at{' '}
+          <strong className="font-semibold">
+            {new Date(window.opens).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </strong>{' '}
+          — 30 minutes before the exam starts at{' '}
+          {new Date(window.starts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.
+        </p>
       </div>
     )
   }
 
   return (
-    <div className="mb-5 flex items-center justify-between gap-4 border-l-2 border-[#154432] bg-[#154432]/5 px-4 py-3 max-[760px]:flex-col max-[760px]:items-start">
-      <div>
-        <Label>Check-in open</Label>
-        <p className="mt-1 text-[12px] text-[#0A2B1A]">
-          Session closes in{' '}
-          <strong className="font-semibold">
-            {new Date(window.ends).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-          </strong>
-          .
-        </p>
-      </div>
-      <span className="font-mono text-[22px] tracking-tight text-[#154432]">
-        {formatCountdown(window.untilClose)}
-      </span>
+    <div className="mb-5 border-l-2 border-[#154432] bg-[#154432]/5 px-4 py-3">
+      <Label>Check-in open</Label>
+      <p className="mt-1 text-[12px] text-[#0A2B1A]">
+        Session closes at{' '}
+        <strong className="font-semibold">
+          {new Date(window.ends).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+        </strong>
+        .
+      </p>
     </div>
   )
 }
@@ -155,7 +136,6 @@ function SessionSummary({ exam }) {
 
 function AttendancePanel({ examId, setExamId, exams }) {
   const { profile } = useAuth()
-  const [currentTime, setCurrentTime] = useState(Date.now())
   const [action, setAction] = useState('verify')
   const [studentId, setStudentId] = useState('')
   const [surname, setSurname] = useState('')
@@ -166,32 +146,54 @@ function AttendancePanel({ examId, setExamId, exams }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const activeExam = exams.find((exam) => exam.id === examId)
+  const [recent, setRecent] = useState([])
+  const [recentError, setRecentError] = useState('')
 
-  const window = examWindow(activeExam, currentTime)
+  const activeExam = exams.find((exam) => exam.id === examId)
+  const window = examWindow(activeExam)
   const canVerify = Boolean(window?.inWindow)
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setCurrentTime(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
+  const refreshRecent = useCallback(async () => {
+    if (!examId) { setRecent([]); setRecentError(''); return }
+    const { data, error: loadError } = await getInvigilatorAttendance(examId)
+    if (loadError) setRecentError(loadError.message)
+    else { setRecent(Array.isArray(data) ? data : []); setRecentError('') }
+  }, [examId])
+
+  useEffect(() => { refreshRecent() }, [refreshRecent])
+
+  const clearIdentity = () => {
+    setVerified(null)
+    setStudentId('')
+    setSurname('')
+    setOtherNames('')
+    setBookletSerial('')
+  }
 
   const verify = async (event) => {
     event.preventDefault()
     if (!canVerify) return
     setBusy(true); setError(''); setMessage(''); setVerified(null)
     const { data, error: verifyError } = await verifyExamCandidate({
-      examId, studentId: cleanCell(studentId), surname: cleanCell(surname), otherNames: cleanCell(otherNames),
+      examId,
+      studentId: cleanCell(studentId),
+      surname: cleanCell(surname),
+      otherNames: cleanCell(otherNames),
     })
-    if (verifyError) setError(verifyError.message)
-    else if (!data?.valid) setError(data?.message || 'No approved student with that identity was found for this session. Attendance was not recorded.')
-    else { setVerified(data); setMessage('Identity confirmed against the approved student ID. Review the student details before recording attendance.') }
+    if (verifyError) {
+      setError(verifyError.message)
+    } else if (!data?.valid) {
+      setError(data?.message || 'No approved student with that identity was found for this session. Attendance was not recorded.')
+    } else {
+      setVerified(data)
+      setMessage('Identity confirmed against the approved student ID. Review the student details before recording attendance.')
+    }
     setBusy(false)
   }
 
   const record = async (event) => {
     event.preventDefault()
-    if (!canVerify) return
+    if (!canVerify || !verified) return
     setBusy(true); setError(''); setMessage('')
     const { data, error: recordError } = await recordExamAttendance({
       examId,
@@ -201,24 +203,17 @@ function AttendancePanel({ examId, setExamId, exams }) {
       status: attendanceStatus,
       bookletSerial: cleanCell(bookletSerial) || null,
     })
-    if (recordError) setError(recordError.message)
-    else if (data?.error) setError(data.error)
-    else {
+    if (recordError) {
+      setError(recordError.message)
+    } else if (data?.error) {
+      setError(data.error)
+    } else {
       setMessage(`Attendance recorded as ${attendanceStatus} for ${data?.student_id || verified?.student_id}.`)
-      setVerified(null); setStudentId(''); setSurname(''); setOtherNames(''); setBookletSerial('')
+      clearIdentity()
       await refreshRecent()
     }
     setBusy(false)
   }
-
-  const [recent, setRecent] = useState([])
-  const [recentError, setRecentError] = useState('')
-  const refreshRecent = useCallback(async () => {
-    const { data, error: loadError } = await getInvigilatorAttendance(examId)
-    if (loadError) setRecentError(loadError.message)
-    else { setRecent(Array.isArray(data) ? data : []); setRecentError('') }
-  }, [examId])
-  useEffect(() => { refreshRecent() }, [refreshRecent])
 
   const inputClass =
     'w-full border border-[#0A2B1A]/15 bg-white px-3 py-2 text-[12px] text-[#0A2B1A] outline-none transition-colors placeholder:text-[#0A2B1A]/30 focus:border-[#154432] disabled:cursor-not-allowed disabled:bg-[#F8F9FB] disabled:text-[#0A2B1A]/40'
@@ -254,7 +249,12 @@ function AttendancePanel({ examId, setExamId, exams }) {
               <select
                 className={selectClass}
                 value={action}
-                onChange={(event) => { setAction(event.target.value); setVerified(null); setError(''); setMessage('') }}
+                onChange={(event) => {
+                  setAction(event.target.value)
+                  setVerified(null)
+                  setError('')
+                  setMessage('')
+                }}
               >
                 <option value="verify">Verify student identity</option>
                 <option value="attendance">Record attendance</option>
@@ -267,7 +267,12 @@ function AttendancePanel({ examId, setExamId, exams }) {
                 className={selectClass}
                 required
                 value={examId}
-                onChange={(event) => { setExamId(event.target.value); setVerified(null); setError(''); setMessage('') }}
+                onChange={(event) => {
+                  setExamId(event.target.value)
+                  setVerified(null)
+                  setError('')
+                  setMessage('')
+                }}
               >
                 <option value="">Select an exam session…</option>
                 {exams.map((exam) => (
@@ -284,7 +289,11 @@ function AttendancePanel({ examId, setExamId, exams }) {
         {activeExam && (
           <form
             className="mt-6 border-t border-[#0A2B1A]/10 pt-6"
-            onSubmit={canVerify ? (verified && action === 'attendance' ? record : verify) : (event) => event.preventDefault()}
+            onSubmit={
+              canVerify
+                ? (verified && action === 'attendance' ? record : verify)
+                : (event) => event.preventDefault()
+            }
           >
             <h3 className="text-[12px] font-bold uppercase tracking-[0.16em] text-[#0A2B1A]">
               {action === 'attendance' ? 'Verify, then record attendance' : 'Verify student identity'}
@@ -389,7 +398,10 @@ function AttendancePanel({ examId, setExamId, exams }) {
                   className="inline-flex min-h-11 items-center justify-center gap-2 border border-[#0A2B1A]/20 bg-white px-5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#0A2B1A] transition-colors hover:border-[#154432] hover:text-[#154432] disabled:cursor-not-allowed disabled:opacity-40"
                   type="button"
                   disabled={busy || !canVerify}
-                  onClick={() => { setAction('attendance'); setMessage('Choose Record attendance to save the verified check-in.') }}
+                  onClick={() => {
+                    setAction('attendance')
+                    setMessage('Choose Record attendance to save the verified check-in.')
+                  }}
                 >
                   Continue to attendance
                   <FiChevronDown className="h-3.5 w-3.5" />
@@ -481,7 +493,6 @@ export default function InvigilatorPage() {
     supabase()
       .from('exams')
       .select('id,course_name,course_code,level,exam_date,lecturer_name,duration_minutes,semester,status')
-      .in('status', ['scheduled', 'in_progress'])
       .order('exam_date')
       .then(({ data, error: loadError }) => {
         if (!active) return
