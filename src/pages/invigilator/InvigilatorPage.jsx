@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { FiCheck, FiRefreshCw, FiShield } from 'react-icons/fi'
+import { FiCheck, FiRefreshCw, FiSearch, FiShield } from 'react-icons/fi'
 import { useAuth } from '../../auth/useAuth'
 import { displayName } from '../../lib/roles'
 import { cleanCell } from '../../services/imports'
@@ -127,17 +127,35 @@ function VerifiedCard({ verified }) {
   return (
     <div className="mt-4 flex justify-center sm:justify-start">
       <div className="w-full max-w-[420px] overflow-hidden rounded-2xl border border-[#0A2B1A]/15 bg-white shadow-[0_8px_24px_-12px_rgba(10,43,26,0.35)]">
-        <div className="flex items-center justify-between bg-[#0A2B1A] px-4 py-2.5">
-          <span className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-[#F8F9FB]/90">
-            Approved Student
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#154432] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-[#F8F9FB]">
+        {/* Header — logo + school name */}
+        <div className="flex items-center gap-3 bg-[#0B2545] px-4 py-3">
+          <div className="grid h-9 w-9 flex-none place-items-center overflow-hidden rounded-full bg-[#F8F9FB]">
+            <img
+              src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTzv5wo25cy_6Z2Yr_Y8Lo0doJY3_eG1VCzRpC6VjP0HQ&s"
+              alt="Regent University College of Science and Technology logo"
+              className="h-full w-full object-contain p-0.5"
+              onError={(event) => { event.currentTarget.style.display = 'none' }}
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[10px] font-extrabold uppercase leading-tight tracking-[0.14em] text-[#F8F9FB]">
+              Regent University College
+            </p>
+            <p className="truncate text-[8px] font-semibold uppercase tracking-[0.16em] text-[#C9A227]">
+              of Science and Technology
+            </p>
+          </div>
+          <span className="inline-flex flex-none items-center gap-1 rounded-full bg-[#C9A227] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-[#0B2545]">
             <FiCheck className="h-2.5 w-2.5" /> Verified
           </span>
         </div>
 
+        {/* Gold accent strip */}
+        <div className="h-1 w-full bg-[#C9A227]" />
+
+        {/* Body */}
         <div className="flex gap-4 px-4 py-4">
-          <div className="grid h-[84px] w-[68px] flex-none place-items-center overflow-hidden rounded-lg border border-[#0A2B1A]/15 bg-[#F8F9FB] text-[18px] font-bold text-[#0A2B1A]/45">
+          <div className="grid h-[84px] w-[68px] flex-none place-items-center overflow-hidden rounded-lg border border-[#0B2545]/15 bg-[#F8F9FB] text-[18px] font-bold text-[#0B2545]/45">
             {verified.photo_url ? (
               <img
                 src={verified.photo_url}
@@ -150,24 +168,25 @@ function VerifiedCard({ verified }) {
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-bold leading-tight text-[#0A2B1A]">
+            <p className="truncate text-[15px] font-bold leading-tight text-[#0B2545]">
               {verified.other_names} {verified.surname}
             </p>
-            <p className="mt-0.5 truncate text-[11px] text-[#0A2B1A]/60">{verified.programme}</p>
+            <p className="mt-0.5 truncate text-[11px] text-[#0B2545]/60">{verified.programme}</p>
 
             <dl className="mt-3 space-y-1 text-[11px]">
               <div className="flex items-baseline gap-2">
-                <dt className="w-[64px] flex-none text-[9px] font-bold uppercase tracking-[0.16em] text-[#0A2B1A]/45">
+                <dt className="w-[64px] flex-none text-[9px] font-bold uppercase tracking-[0.16em] text-[#0B2545]/45">
                   Student ID
                 </dt>
-                <dd className="truncate font-mono text-[12px] text-[#154432]">{verified.student_id}</dd>
+                <dd className="truncate font-mono text-[12px] text-[#0B2545]">{verified.student_id}</dd>
               </div>
             </dl>
           </div>
         </div>
 
-        <div className="border-t border-dashed border-[#0A2B1A]/15 bg-[#F8F9FB] px-4 py-2">
-          <p className="text-[9px] leading-relaxed text-[#0A2B1A]/50">
+        {/* Footer */}
+        <div className="border-t border-dashed border-[#0B2545]/15 bg-[#F8F9FB] px-4 py-2">
+          <p className="text-[9px] leading-relaxed text-[#0B2545]/50">
             Identity confirmed against the approved student record. Compare the person with this card before recording attendance.
           </p>
         </div>
@@ -179,17 +198,27 @@ function VerifiedCard({ verified }) {
 function AttendancePanel({ examId, setExamId, exams }) {
   const { profile } = useAuth()
 
-  const [studentId, setStudentId] = useState('')
-  const [verified, setVerified] = useState(null)
+  // ── Verify student identity (standalone) ──────────────────────────────
+  const [verifyId, setVerifyId] = useState('')
+  const [verifiedStudent, setVerifiedStudent] = useState(null)
+  const [verifyBusy, setVerifyBusy] = useState(false)
+  const [verifyError, setVerifyError] = useState('')
+  const [verifyMessage, setVerifyMessage] = useState('')
+
+  // ── Exam check-in (search + record) ───────────────────────────────────
+  const [checkinId, setCheckinId] = useState('')
+  const [checkinStudent, setCheckinStudent] = useState(null)
+  const [checkinBusy, setCheckinBusy] = useState(false)
+  const [checkinError, setCheckinError] = useState('')
+  const [checkinMessage, setCheckinMessage] = useState('')
   const [attendanceStatus, setAttendanceStatus] = useState('present')
   const [bookletSerial, setBookletSerial] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
 
+  // ── Recent attendance ─────────────────────────────────────────────────
   const [recent, setRecent] = useState([])
   const [recentError, setRecentError] = useState('')
 
+  // ── Approved students list ────────────────────────────────────────────
   const [approved, setApproved] = useState([])
   const [programme, setProgramme] = useState('')
   const [approvedError, setApprovedError] = useState('')
@@ -217,49 +246,50 @@ function AttendancePanel({ examId, setExamId, exams }) {
   }, [examId])
   useEffect(() => { refreshRecent() }, [refreshRecent])
 
-  const clearIdentity = () => {
-    setVerified(null)
-    setStudentId('')
-    setBookletSerial('')
+  // ── Standalone verify ────────────────────────────────────────────────
+  const verifyStudent = async (event) => {
+    event?.preventDefault?.()
+    if (!verifyId.trim()) return
+    setVerifyBusy(true); setVerifyError(''); setVerifyMessage(''); setVerifiedStudent(null)
+    const { data, error: verifyErr } = await verifyExamCandidate({ studentId: cleanCell(verifyId) })
+    if (verifyErr) setVerifyError(verifyErr.message)
+    else if (!data?.valid) setVerifyError(data?.message || 'No approved student with that ID was found.')
+    else { setVerifiedStudent(data); setVerifyMessage('Approved student ID confirmed.') }
+    setVerifyBusy(false)
   }
 
-  const runVerify = async (id) => {
-    setBusy(true); setError(''); setMessage(''); setVerified(null)
-    const { data, error: verifyError } = await verifyExamCandidate({ studentId: cleanCell(id) })
-    if (verifyError) setError(verifyError.message)
-    else if (!data?.valid) setError(data?.message || 'No approved student with that ID was found.')
-    else { setVerified(data); setMessage('Approved student ID confirmed.') }
-    setBusy(false)
-  }
-
-  const verify = async (event) => {
-    event.preventDefault()
-    await runVerify(studentId)
-  }
-
-  const verifyFromList = async (candidate) => {
-    setStudentId(candidate.student_id)
-    await runVerify(candidate.student_id)
+  // ── Check-in search (does not touch the standalone verify state) ─────
+  const searchStudent = async (event) => {
+    event?.preventDefault?.()
+    if (!checkinId.trim()) return
+    setCheckinBusy(true); setCheckinError(''); setCheckinMessage(''); setCheckinStudent(null)
+    const { data, error: verifyErr } = await verifyExamCandidate({ studentId: cleanCell(checkinId) })
+    if (verifyErr) setCheckinError(verifyErr.message)
+    else if (!data?.valid) setCheckinError(data?.message || 'No approved student with that ID was found.')
+    else { setCheckinStudent(data); setCheckinMessage('Approved student ID confirmed.') }
+    setCheckinBusy(false)
   }
 
   const record = async (event) => {
     event.preventDefault()
-    if (!canRecord || !verified || !examId) return
-    setBusy(true); setError(''); setMessage('')
+    if (!canRecord || !checkinStudent || !examId) return
+    setCheckinBusy(true); setCheckinError(''); setCheckinMessage('')
     const { data, error: recordError } = await recordExamAttendance({
       examId,
-      studentId: verified.student_id,
+      studentId: checkinStudent.student_id,
       status: attendanceStatus,
       bookletSerial: cleanCell(bookletSerial) || null,
     })
-    if (recordError) setError(recordError.message)
-    else if (data?.error) setError(data.error)
+    if (recordError) setCheckinError(recordError.message)
+    else if (data?.error) setCheckinError(data.error)
     else {
-      setMessage(`Attendance recorded as ${attendanceStatus} for ${data?.student_id || verified?.student_id}.`)
-      clearIdentity()
+      setCheckinMessage(`Attendance recorded as ${attendanceStatus} for ${data?.student_id || checkinStudent?.student_id}.`)
+      setCheckinStudent(null)
+      setCheckinId('')
+      setBookletSerial('')
       await refreshRecent()
     }
-    setBusy(false)
+    setCheckinBusy(false)
   }
 
   const inputClass =
@@ -271,52 +301,53 @@ function AttendancePanel({ examId, setExamId, exams }) {
       <PageHeading
         eyebrow="INVIGILATOR"
         title={`Welcome, ${displayName(profile)}`}
-        description="Verify a student's official ID, then record attendance for the selected exam session and programme."
+        description="Verify a student's official ID, then search for the ID in Exam check-in to record attendance for the selected session."
       />
 
       {recentError && <Notice tone="error">{recentError}</Notice>}
       {approvedError && <Notice tone="error">{approvedError}</Notice>}
 
+      {/* ── 1. Standalone verify ─────────────────────────────────────── */}
       <SectionCard
         title="Verify student identity"
-        note="Identity verification is global — enter the official student ID or pick a student from the approved list below."
+        note="Global identity check — not tied to any exam session. Enter the official student ID to confirm the approved record."
       >
-        {(error || message) && (
+        {(verifyError || verifyMessage) && (
           <div className="mb-4">
-            <Notice tone={error ? 'error' : 'success'} onDismiss={() => { setError(''); setMessage('') }}>
-              {error || message}
+            <Notice tone={verifyError ? 'error' : 'success'} onDismiss={() => { setVerifyError(''); setVerifyMessage('') }}>
+              {verifyError || verifyMessage}
             </Notice>
           </div>
         )}
 
-        <form onSubmit={verify}>
+        <form onSubmit={verifyStudent}>
           <div className="grid grid-cols-[1fr_auto] items-end gap-3 max-[760px]:grid-cols-1">
             <Field label="Official student ID">
               <input
                 className={inputClass}
-                required
-                value={studentId}
-                onChange={(event) => { setStudentId(event.target.value); setVerified(null) }}
+                value={verifyId}
+                onChange={(event) => { setVerifyId(event.target.value); setVerifiedStudent(null) }}
                 placeholder="Enter official student ID"
               />
             </Field>
             <button
               className="inline-flex min-h-10 items-center justify-center gap-2 bg-[#0A2B1A] px-5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#F8F9FB] transition-colors hover:bg-[#154432] disabled:cursor-not-allowed disabled:bg-[#0A2B1A]/40"
               type="submit"
-              disabled={busy}
+              disabled={verifyBusy || !verifyId.trim()}
             >
-              {busy ? 'Verifying…' : 'Verify ID'}
+              {verifyBusy ? 'Verifying…' : 'Verify ID'}
               <FiShield className="h-3.5 w-3.5" />
             </button>
           </div>
         </form>
 
-        <VerifiedCard verified={verified} />
+        <VerifiedCard verified={verifiedStudent} />
       </SectionCard>
 
+      {/* ── 2. Approved students list ────────────────────────────────── */}
       <SectionCard
         title="Approved students"
-        note="Approved IDs from the Exam Officer, filtered by programme. Pick a student to verify, then record attendance for the chosen session."
+        note="Approved IDs from the Exam Officer, filtered by programme."
         action={
           <div className="flex items-center gap-2">
             <button
@@ -375,10 +406,15 @@ function AttendancePanel({ examId, setExamId, exams }) {
                           <button
                             type="button"
                             className="inline-flex min-h-8 items-center justify-center gap-2 border border-[#0A2B1A]/20 bg-white px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#0A2B1A] transition-colors hover:border-[#154432] hover:text-[#154432] disabled:opacity-40"
-                            disabled={busy}
-                            onClick={() => verifyFromList(candidate)}
+                            disabled={checkinBusy}
+                            onClick={() => {
+                              setCheckinId(candidate.student_id)
+                              setCheckinStudent(null)
+                              setCheckinError('')
+                              setCheckinMessage('')
+                            }}
                           >
-                            Use student
+                            Use in check-in
                           </button>
                         </td>
                       </tr>
@@ -395,20 +431,60 @@ function AttendancePanel({ examId, setExamId, exams }) {
         )}
       </SectionCard>
 
+      {/* ── 3. Exam check-in (search + record) ──────────────────────── */}
       <SectionCard
         title="Exam check-in"
-        note="Select the exam session (course) and record attendance for the verified student."
+        note="Search the student ID, select the exam session (course), and record attendance with the answer-booklet serial."
       >
+        {(checkinError || checkinMessage) && (
+          <div className="mb-4">
+            <Notice tone={checkinError ? 'error' : 'success'} onDismiss={() => { setCheckinError(''); setCheckinMessage('') }}>
+              {checkinError || checkinMessage}
+            </Notice>
+          </div>
+        )}
+
         <WindowBanner activeExam={activeExam} window={window} />
 
-        <div className="grid grid-cols-[1fr_1.1fr] gap-4 max-[1050px]:grid-cols-1">
+        <div className="grid grid-cols-[1.2fr_1fr] gap-4 max-[1050px]:grid-cols-1">
+          <div>
+            <Field label="Search student ID">
+              <div className="flex items-stretch">
+                <span className="grid w-10 flex-none place-items-center border border-r-0 border-[#0A2B1A]/15 bg-white text-[#0A2B1A]/50">
+                  <FiSearch className="h-3.5 w-3.5" />
+                </span>
+                <input
+                  className={`${inputClass} border-l-0`}
+                  value={checkinId}
+                  onChange={(event) => { setCheckinId(event.target.value); setCheckinStudent(null) }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      if (checkinId.trim()) searchStudent()
+                    }
+                  }}
+                  placeholder="Enter official student ID and press Enter"
+                />
+                <button
+                  type="button"
+                  onClick={() => { if (checkinId.trim()) searchStudent() }}
+                  disabled={checkinBusy || !checkinId.trim()}
+                  className="inline-flex min-h-10 flex-none items-center justify-center gap-2 border border-l-0 border-[#0A2B1A]/15 bg-white px-4 text-[10px] font-bold uppercase tracking-[0.16em] text-[#0A2B1A] transition-colors hover:border-[#154432] hover:text-[#154432] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {checkinBusy ? 'Searching…' : 'Find'}
+                  <FiShield className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </Field>
+          </div>
+
           <div>
             <Field label="Exam session (course)">
               <select
                 className={selectClass}
                 required
                 value={examId}
-                onChange={(event) => { setExamId(event.target.value); setError(''); setMessage('') }}
+                onChange={(event) => { setExamId(event.target.value); setCheckinError(''); setCheckinMessage('') }}
               >
                 <option value="">Select an exam session…</option>
                 {exams.map((exam) => (
@@ -419,21 +495,26 @@ function AttendancePanel({ examId, setExamId, exams }) {
               </select>
             </Field>
           </div>
+        </div>
+
+        <div className="mt-4">
           <SessionSummary exam={activeExam} />
         </div>
+
+        <VerifiedCard verified={checkinStudent} />
 
         {activeExam && (
           <form className="mt-6 border-t border-[#0A2B1A]/10 pt-6" onSubmit={record}>
             <h3 className="text-[12px] font-bold uppercase tracking-[0.16em] text-[#0A2B1A]">
-              Record attendance for verified student
+              Record attendance for checked-in student
             </h3>
             <p className="mt-1 max-w-[62ch] text-[11px] leading-relaxed text-[#0A2B1A]/55">
-              {verified
-                ? `Verified: ${verified.other_names} ${verified.surname} · ${verified.programme} · ID ${verified.student_id}`
-                : 'Verify the student ID above or pick a student from the approved list.'}
+              {checkinStudent
+                ? `Checked in: ${checkinStudent.other_names} ${checkinStudent.surname} · ${checkinStudent.programme} · ID ${checkinStudent.student_id}`
+                : 'Search for the student ID above, then record attendance.'}
             </p>
 
-            {verified && (
+            {checkinStudent && (
               <div className="mt-4 grid grid-cols-3 gap-4 max-[1050px]:grid-cols-2 max-[760px]:grid-cols-1">
                 <Field label="Attendance status">
                   <select
@@ -461,9 +542,9 @@ function AttendancePanel({ examId, setExamId, exams }) {
               <button
                 className="inline-flex min-h-11 items-center justify-center gap-2 bg-[#0A2B1A] px-5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#F8F9FB] transition-colors hover:bg-[#154432] disabled:cursor-not-allowed disabled:bg-[#0A2B1A]/40"
                 type="submit"
-                disabled={busy || !verified || !canRecord}
+                disabled={checkinBusy || !checkinStudent || !canRecord}
               >
-                {busy ? 'Recording…' : canRecord ? `Record ${attendanceStatus}` : 'Check-in closed'}
+                {checkinBusy ? 'Recording…' : canRecord ? `Record ${attendanceStatus}` : 'Check-in closed'}
                 <FiCheck className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -471,6 +552,7 @@ function AttendancePanel({ examId, setExamId, exams }) {
         )}
       </SectionCard>
 
+      {/* ── 4. Recent attendance ────────────────────────────────────── */}
       <SectionCard
         title="Recent attendance"
         note="Records marked by you, limited to the selected exam when one is selected."
